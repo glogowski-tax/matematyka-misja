@@ -272,6 +272,22 @@
   .q-fig .arc { stroke: var(--accent); stroke-width: 2.25; }
   .q-fig text { fill: currentColor; stroke: none; font: 700 15px var(--font-body); text-anchor: middle; dominant-baseline: central; letter-spacing: 0; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
   .q-fig text.lab { font-style: italic; font-weight: 600; }
+  .q-fig .grid { stroke-width: 1; opacity: .22; }
+  .q-fig .axis { stroke-width: 1.75; }
+  .q-fig text.sm { font-size: 11.5px; font-weight: 600; stroke-width: 3px; }
+  .q-fig text.r { text-anchor: end; }
+  .q-fig text.l { text-anchor: start; }
+  .q-fig .s1 { stroke: var(--accent); }
+  .q-fig .s2 { stroke: #e8590c; }
+  .q-fig circle.pt { fill: var(--accent); stroke: var(--accent); stroke-width: 1; }
+  .q-fig circle.pt.s2 { fill: #e8590c; stroke: #e8590c; }
+  .q-fig rect.qbar { fill: var(--accent); fill-opacity: .55; stroke: var(--accent); stroke-width: 1.5; }
+  .q-fig text.s1t { fill: var(--accent); }
+  .q-fig text.s2t { fill: #e8590c; }
+  .prompt .q-tab { margin: 8px auto 4px; border-collapse: collapse; font: 600 15px/1.25 var(--font-body); letter-spacing: 0; }
+  .q-tab th, .q-tab td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+  .q-tab th { background: var(--surface-2); font-weight: 700; }
+  .q-tab td + td { text-align: right; font-variant-numeric: tabular-nums; }
 
   .options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 460px) { .options { grid-template-columns: 1fr; } }
@@ -2433,6 +2449,456 @@
     return q;
   }
 
+  // ================= LICZBY NA CO DZIEŃ, cz. 2 (GWO s. 80–109): skala, zaokrąglanie, kalkulator, tabele i diagramy, wykresy, przed klasówką =================
+  const tab = (head, rows) => `<table class="q-tab">${head ? `<tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>` : ""}${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+  const zlG = (gr) => `${Math.floor(gr / 100)},${String(gr % 100).padStart(2, "0")} zł`;
+  const skS = (S) => `1 : ${fmtNum(S)}`;
+  const zaokrDo = (n, u) => Math.floor((n + u / 2) / u) * u;
+  const RZAD = [[10, "dziesiątek"], [100, "setek"], [1000, "tysięcy"], [10000, "dziesiątek tysięcy"]];
+  const WlkL = (t) => t[0].toUpperCase() + t.slice(1);
+
+  function genSkala(d) {
+    const C = "Skala na planach i mapach";
+    const SK = d < 2 ? [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000] : [2000, 5000, 15000, 20000, 25000, 50000, 150000, 200000, 250000, 300000, 500000, 1000000, 3000000, 5000000];
+    const teren = (mm) => mm >= 1000000 ? jv(mm, "km") : jv(mm, "m");
+    const skW = (S) => [S * 10, S / 10, S * 100, S / 100, S * 2, S * 1000].filter((x) => x >= 100 && Number.isInteger(x)).map(skS);
+    const zasada = (S) => `Skala ${skS(S)} oznacza, że 1 cm na mapie to ${fmtNum(S)} cm w terenie, czyli ${teren(S * 10)}.`;
+    const forms = [
+      () => { // 1 cm na mapie → ile w terenie
+        const S = pick(SK), u = S >= 100000 ? "km" : "m", ans = jv(S * 10, u);
+        return ncQ(C, "Ile to w terenie?", story(`Mapa ma skalę <b>${skS(S)}</b>. Jakiej odległości w terenie odpowiada <b>1 cm</b> na tej mapie?`), ans, jPrzes(S * 10, u),
+          `1 cm na mapie to ${fmtNum(S)} cm w terenie. 100 cm = 1 m${u === "km" ? ", a 1000 m = 1 km" : ""}, więc to <b>${ans}</b>.`);
+      },
+      () => { // 1 mm na planie → ile metrów
+        const S = pick([500, 1000, 2000, 5000, 12000, 20000, 100000]), ans = jv(S, "m");
+        return ncQ(C, "Ile to w terenie?", story(`Plan ma skalę <b>${skS(S)}</b>. Ilu metrom w terenie odpowiada <b>1 mm</b> na tym planie?`), ans, jPrzes(S, "m"),
+          `1 mm na planie to ${fmtNum(S)} mm w terenie. 1 m = 1 000 mm, więc to <b>${ans}</b>.`);
+      },
+      () => { // skala z opisu
+        const S = pick(SK), opis = pick([`${fmtNum(S)} cm`, jv(S * 10, "m")].concat(S >= 100000 ? [jv(S * 10, "km"), jv(S * 10, "km")] : []));
+        return ncQ(C, "Jaka to skala?", story(`Na mapie <b>1 cm</b> odpowiada w terenie odległości <b>${opis}</b>. Jaka jest skala tej mapy?`), skS(S), skW(S),
+          `Zamieniamy na centymetry: ${opis} = ${fmtNum(S)} cm. 1 cm na mapie to ${fmtNum(S)} cm w terenie, więc skala to <b>${skS(S)}</b>.`);
+      },
+      () => { // rzeczywista odległość
+        const S = pick(SK), a = d < 2 ? rint(2, 9) * 10 : pick([rint(11, 99), rint(11, 99), rint(2, 9) * 10, rint(2, 9)]);
+        const disp = a < 10 ? `${a} mm` : `${fmtDec(a, 1)} cm`, base = a * S, u = base >= 1000000 ? "km" : "m", ans = jv(base, u);
+        return ncQ(C, "Ile to w terenie?", story(`Na mapie w skali <b>${skS(S)}</b> dwa punkty są odległe o <b>${disp}</b>. Jaka jest odległość między nimi w terenie?`), ans, jPrzes(base, u).concat([teren(S * 10)]),
+          `${zasada(S)} ${disp} = ${fmtDec(a, 1)} cm, więc w terenie: ${fmtDec(a, 1)} · ${fmtNum(S)} cm = ${fmtNum(base / 10)} cm = <b>${ans}</b>.`);
+      },
+      () => { // z terenu na mapę
+        const S = pick(SK), a = rint(3, 24) * 5, base = a * S, f = (m, k) => `${fmtDec(m, k)} cm`;
+        return ncQ(C, "Ile to na mapie?", story(`W terenie odległość wynosi <b>${teren(base)}</b>. Ile centymetrów ma ten odcinek na mapie w skali <b>${skS(S)}</b>?`), f(a, 1),
+          [f(a, 0), f(a, 2), f(a * 2, 1), f(a, 3), f(a + 10, 1)],
+          `${zasada(S)} ${teren(base)} = ${fmtNum(base / 10)} cm. ${fmtNum(base / 10)} : ${fmtNum(S)} = <b>${f(a, 1)}</b>.`);
+      },
+      () => { // podziałka liniowa
+        const n = pick([4, 5]), S = pick([2000, 5000, 10000, 20000, 25000, 50000, 100000, 200000, 500000]), tot = n * S * 10;
+        let s = ln(30, 40, 290, 40);
+        for (let i = 0; i <= n; i++) s += ln(30 + i * 260 / n, 32, 30 + i * 260 / n, 40);
+        s += txt(30, 18, "0") + txt(290, 18, teren(tot));
+        return ncQ(C, "Podziałka liniowa", story(`Cała podziałka ma na mapie <b>${n} cm</b> (każda część to 1 cm). Jakiej skali odpowiada?`) + svgWrap(320, 56, s), skS(S), [skS(n * S)].concat(skW(S)),
+          `${n} cm na mapie to ${teren(tot)} w terenie, więc 1 cm to ${teren(S * 10)}, czyli ${fmtNum(S)} cm. Skala: <b>${skS(S)}</b>.`);
+      },
+      () => { // pole działki z planu
+        const S = pick(d < 2 ? [1000, 2000] : [1000, 2000, 4000, 6000]), a2 = rint(1, 6), b2 = rint(2, 9), am = a2 * S / 200, bm = b2 * S / 200, ans = am * bm;
+        return ncQ(C, "Pole w terenie", story(`Na planie w skali <b>${skS(S)}</b> prostokątny skwer ma wymiary <b>${a2 * 5} mm</b> × <b>${fmtDec(b2 * 5, 1)} cm</b>. Ile metrów kwadratowych ma ten skwer w rzeczywistości?`), ans,
+          [ans * 10, ans / 10, 2 * (am + bm), ans * 100, ans / 100, am + bm, ans * 2],
+          `1 cm na planie to ${teren(S * 10)}. Boki w terenie: ${fmtDec(a2 * 5, 1)} cm → ${fmtNum(am)} m oraz ${fmtDec(b2 * 5, 1)} cm → ${fmtNum(bm)} m. Pole: ${fmtNum(am)} · ${fmtNum(bm)} = <b>${fmtNum(ans)} m²</b>. Najpierw zamieniamy boki, dopiero potem mnożymy.`, (v) => optTxt(`${fmtNum(v)} m²`));
+      },
+      () => { // porównanie dwóch skal
+        const [A, B] = pick([[5000, 8000], [10000, 25000], [250000, 300000], [20000, 50000], [100000, 150000]]), obszar = Math.random() < 0.5;
+        const o = (S) => `mapa w skali ${skS(S)}`;
+        return ncQ(C, "Porównaj skale", story(obszar
+          ? `Dwie mapy mają jednakowe wymiary. Jedna jest w skali <b>${skS(A)}</b>, druga w skali <b>${skS(B)}</b>. Która pokazuje <b>większy obszar</b>?`
+          : `Dwie mapy pokazują ten sam obszar. Jedna jest w skali <b>${skS(A)}</b>, druga w skali <b>${skS(B)}</b>. Która mapa ma <b>większe wymiary</b>?`), o(obszar ? B : A), [o(obszar ? A : B), "obie jednakowo", "nie da się tego ustalić"],
+          obszar ? `Na mapie ${skS(B)} wszystko jest pomniejszone ${fmtNum(B)} razy, czyli mocniej niż na mapie ${skS(A)}. Na takiej samej kartce mieści się więc większy obszar: <b>${o(B)}</b>.`
+            : `Na mapie ${skS(A)} teren jest pomniejszony tylko ${fmtNum(A)} razy, czyli mniej niż na mapie ${skS(B)}. Ten sam obszar zajmuje więc więcej miejsca: <b>${o(A)}</b>.`);
+      },
+      () => { // skala z rzeczywistej długości
+        const S = pick([200000, 500000, 1000000, 2000000, 4000000]), a = pick([15, 20, 25, 40, 50]), base = a * S, co = pick(["Wyspa", "Jezioro", "Park narodowy", "Zatoka"]);
+        return ncQ(C, "Jaka to skala?", story(`${co} ma w rzeczywistości około <b>${jv(base, "km")}</b> długości, a na mapie <b>${fmtDec(a, 1)} cm</b>. W jakiej skali jest ta mapa?`), skS(S), skW(S),
+          `${jv(base, "km")} = ${fmtNum(base / 10)} cm. ${fmtNum(base / 10)} : ${fmtDec(a, 1)} = ${fmtNum(S)}, więc 1 cm na mapie to ${fmtNum(S)} cm w terenie. Skala: <b>${skS(S)}</b>.`);
+      },
+      () => { // trzy mapy, trzy skale — co jest najdłuższe
+        let it; do { it = ["A", "B", "C"].map((n) => { const S = pick([20000000, 30000000, 40000000, 60000000, 80000000]), a = rint(3, 12) * 5; return { n: `wyspa ${n}`, S, a, km: a * S / 1000000 }; }); } while (new Set(it.map((x) => x.km)).size < 3);
+        const maks = Math.random() < 0.6, srt = it.slice().sort((p, q) => p.km - q.km), best = maks ? srt[2] : srt[0];
+        return ncQ(C, "Która najdłuższa?", story(`Każdą wyspę narysowano na innej mapie. Która jest w rzeczywistości <b>${maks ? "najdłuższa" : "najkrótsza"}</b>?`) + tab(["", "na mapie", "skala"], it.map((x) => [x.n, `${fmtDec(x.a, 1)} cm`, skS(x.S)])),
+          best.n, it.filter((x) => x !== best).map((x) => x.n).concat(["wszystkie są jednakowe"]),
+          it.map((x) => `${WlkL(x.n)}: 1 cm to ${fmtNum(x.S / 100000)} km, więc ${fmtDec(x.a, 1)} cm to ${fmtNum(x.km)} km`).join(". ") + `. Odpowiedź: <b>${best.n}</b>. Sama długość na mapie nie wystarczy — trzeba ją przeliczyć według skali.`);
+      }
+    ];
+    return pick(forms)();
+  }
+
+  function genZaokr(d) {
+    const C = "Zaokrąglanie liczb";
+    const cyfra = (c) => c >= 5 ? `${c} — to 5 lub więcej, więc zaokrąglamy w górę` : `${c} — to mniej niż 5, więc zaokrąglamy w dół`;
+    const forms = [
+      () => { // liczby naturalne
+        const [u, nm] = RZAD[rint(0, d >= 3 ? 3 : 2)];
+        let N; do { N = Math.random() < 0.35 ? u * rint(2, 90) - rint(1, u / 2) : u * rint(1, 90) + rint(1, u - 1); } while (N % u === 0);
+        const lo = N - N % u, ans = zaokrDo(N, u), c = Math.floor((N % u) / (u / 10));
+        return ncQ(C, `Zaokrąglij do ${nm}`, fmtNum(N), ans, [lo === ans ? lo + u : lo, zaokrDo(N, u * 10), u > 10 ? zaokrDo(N, u / 10) : N + 10, ans + u, ans - u, ans + 10 * u],
+          `Liczba ${fmtNum(N)} leży między ${fmtNum(lo)} a ${fmtNum(lo + u)}. O zaokrągleniu decyduje następna cyfra: ${cyfra(c)}. ${fmtNum(N)} ≈ <b>${fmtNum(ans)}</b>.`, (v) => fmtNum(v));
+      },
+      () => { // ułamki dziesiętne
+        const k = pick([2, 3]), p = rint(0, k - 1), unit = ipow(10, k - p);
+        let m; do { m = rint(ipow(10, k), 30 * ipow(10, k)); } while (m % 10 === 0);
+        const r = Math.floor((m + unit / 2) / unit), fl = Math.floor(m / unit), c = Math.floor((m % unit) / (unit / 10)), nm = ["jedności", "części dziesiątych", "części setnych"][p];
+        const inne = p + 1 <= k - 1 ? fmtDec(Math.floor((m + unit / 20) / (unit / 10)), p + 1) : fmtDec(m, k);
+        return ncQ(C, `Zaokrąglij do ${nm}`, fmtDec(m, k), fmtDec(r, p), [fmtDec(fl === r ? fl + 1 : fl, p), inne, fmtDec(r + 1, p), fmtDec(r - 1, p), p > 0 ? fmtDec(Math.floor((m + unit * 5) / (unit * 10)), p - 1) : fmtDec(r + 10, p), fmtDec(r + 2, p), fmtDec(r - 2, p), fmtDec(r + 3, p)],
+          `Zaokrąglamy do ${nm}, więc patrzymy na następną cyfrę: ${cyfra(c)}. ${fmtDec(m, k)} ≈ <b>${fmtDec(r, p)}</b>.`);
+      },
+      () => { // wskaż niepoprawne zaokrąglenie
+        let N, r10, r100, r1000, zle;
+        do { N = rint(1200, 98000); r10 = zaokrDo(N, 10); r100 = zaokrDo(N, 100); r1000 = zaokrDo(N, 1000); zle = r10 + (N % 10 < 5 ? 10 : -10); } while (N % 10 === 0 || N % 10 === 5 || new Set([r10, r100, r1000, zle]).size < 4);
+        const o = (x) => `${fmtNum(N)} ≈ ${fmtNum(x)}`;
+        return ncQ(C, "Znajdź błąd", story(`Które zaokrąglenie jest <b>niepoprawne</b>?`), o(zle), [o(r10), o(r100), o(r1000)],
+          `Do dziesiątek: ${fmtNum(r10)}, do setek: ${fmtNum(r100)}, do tysięcy: ${fmtNum(r1000)} — te trzy są poprawne. Liczba ${fmtNum(zle)} nie jest zaokrągleniem ${fmtNum(N)} do żadnego rzędu, więc błąd to <b>${o(zle)}</b>.`);
+      },
+      () => { // ile jest liczb o danym zaokrągleniu
+        const [u, nm] = RZAD[rint(0, d >= 2 ? 2 : 1)], X = u * rint(3, 60);
+        return ncQ(C, "Ile takich liczb?", story(`Ile jest liczb naturalnych, których zaokrąglenie do ${nm} jest równe <b>${fmtNum(X)}</b>?`), u, [u - 1, u + 1, u / 2, u / 2 - 1, u * 2, u / 2 + 1],
+          `Są to liczby od ${fmtNum(X - u / 2)} do ${fmtNum(X + u / 2 - 1)} (liczba ${fmtNum(X + u / 2)} zaokrągla się już w górę). Jest ich ${fmtNum(X + u / 2 - 1)} − ${fmtNum(X - u / 2)} + 1 = <b>${u}</b>.`);
+      },
+      () => { // przybliżenie z nadmiarem i niedomiarem
+        const [u, nm] = RZAD[rint(0, 2)], nad = Math.random() < 0.5;
+        let N; do { N = u * rint(3, 95) + rint(1, u - 1); } while (N % 10 === 0);
+        const lo = N - N % u, ans = nad ? lo + u : lo;
+        return ncQ(C, "Przybliżenie", story(`Podaj przybliżenie liczby <b>${fmtNum(N)}</b> do ${nm} <b>z ${nad ? "nadmiarem" : "niedomiarem"}</b>.`), ans, [nad ? lo : lo + u, ans + u, ans - u, zaokrDo(N, u * 10), u > 10 ? N - N % (u / 10) + (nad ? u / 10 : 0) : N + (nad ? 1 : -1)],
+          `Przybliżenie z nadmiarem jest większe od liczby, a z niedomiarem — mniejsze; nie stosujemy tu zasad zaokrąglania. ${fmtNum(N)} leży między ${fmtNum(lo)} a ${fmtNum(lo + u)}, więc szukane przybliżenie to <b>${fmtNum(ans)}</b>.`, (v) => fmtNum(v));
+      },
+      () => { // która liczba mogła zostać zaokrąglona
+        const [u, nm] = RZAD[rint(0, 1)], X = u * rint(12, 95);
+        let ok; do { ok = X - u / 2 + rint(0, u - 1); } while (ok === X);
+        return ncQ(C, "Która to liczba?", story(`Pewną liczbę zaokrąglono do ${nm} i otrzymano <b>${fmtNum(X)}</b>. Która z tych liczb mogła to być?`), ok, [X + u / 2, X - u / 2 - 1, X + u / 2 + rint(1, 3), X - u / 2 - rint(2, 5)],
+          `Do ${fmtNum(X)} zaokrąglają się liczby od ${fmtNum(X - u / 2)} do ${fmtNum(X + u / 2 - 1)}. Z podanych pasuje tylko <b>${fmtNum(ok)}</b>. Uwaga: ${fmtNum(X + u / 2)} zaokrągla się już do ${fmtNum(X + u)}.`, (v) => fmtNum(v));
+      },
+      () => { // najmniejsza możliwa długość
+        let v; do { v = rint(52, 289); } while (v % 10 === 0);
+        const f = (m, k) => `${fmtDec(m, k)} km`;
+        return ncQ(C, "Jaka najmniejsza?", story(`Długość drogi podano w zaokrągleniu do 0,1 km: <b>${f(v, 1)}</b>. Jaka może być <b>najmniejsza</b> długość tej drogi?`), f(v * 10 - 5, 2),
+          [f(v - 1, 1), f(v, 1), f(v * 10 - 1, 2), f(v * 10 - 4, 2), f(v * 10 + 4, 2)],
+          `Do ${f(v, 1)} zaokrąglają się długości od ${f(v * 10 - 5, 2)} (cyfra setnych 5 — w górę) do mniej niż ${f(v * 10 + 5, 2)}. Najmniejsza z nich to <b>${f(v * 10 - 5, 2)}</b>; już ${f(v * 10 - 6, 2)} zaokrągla się do ${f(v - 1, 1)}.`);
+      },
+      () => { // wiek zabytku z dokładnością do 100 lat
+        let Y; do { Y = rint(820, 1890); } while ((2025 - Y) % 100 === 0);
+        const w = 2025 - Y, ans = zaokrDo(w, 100), lo = w - w % 100;
+        return ncQ(C, "Z dokładnością do 100 lat", story(`${pick(["Zamek", "Kościół", "Ratusz", "Most"])} zbudowano w roku <b>${Y}</b>. Ile lat miał w roku 2025, z dokładnością do 100 lat?`), ans, [lo === ans ? lo + 100 : lo, ans + 100, ans - 100, zaokrDo(Y, 100), ans + 200],
+          `2025 − ${Y} = ${w} lat. Zaokrąglamy do setek: decyduje cyfra dziesiątek ${cyfra(Math.floor((w % 100) / 10))}. ${w} ≈ <b>${fmtNum(ans)}</b> lat.`, (v) => optTxt(`${fmtNum(v)} lat`));
+      }
+    ];
+    return pick(forms)();
+  }
+
+  function genKalk(d) {
+    const C = "Kalkulator";
+    const forms = [
+      () => { // szacowanie iloczynu i ostatnia cyfra
+        let a, b; do { a = rint(21, 98); b = rint(105, 950); } while (a % 10 === 0 || b % 10 === 0);
+        const p = a * b, ra = zaokrDo(a, 10), rb = zaokrDo(b, 100);
+        return ncQ(C, "Który wynik jest poprawny?", `${a} · ${b}`, p, [p * 10, Math.floor(p / 10), p + pick([1, 2, 3, 7]), p + ra * 100, p - ra * 50],
+          `Szacujemy: ${a} · ${b} ≈ ${ra} · ${rb} = ${fmtNum(ra * rb)}. Ostatnia cyfra: ${a % 10} · ${b % 10} = ${(a % 10) * (b % 10)}, więc wynik kończy się cyfrą ${p % 10}. Obie wskazówki spełnia tylko <b>${fmtNum(p)}</b>. Tak warto sprawdzać, czy na kalkulatorze nie wcisnęło się złego klawisza.`, (v) => fmtNum(v));
+      },
+      () => { // iloraz i reszta
+        const m = rint(12, 95), q = rint(105, 980), r = rint(1, m - 1), N = q * m + r, f = (x, y) => `iloraz ${x}, reszta ${y}`;
+        return ncQ(C, "Iloraz i reszta", story(`Znajdź iloraz i resztę z dzielenia <b>${fmtNum(N)}</b> przez <b>${m}</b>.`), f(q, r),
+          [f(q, m - r), f(q + 1, r), f(q, r < m - 1 ? r + 1 : r - 1), f(q - 1, r), f(q, Math.floor(r * 100 / m))],
+          `Kalkulator pokazuje ${fmtNum(N)} : ${m} = ${q},… — część całkowita to iloraz <b>${q}</b>. Reszta: ${fmtNum(N)} − ${q} · ${m} = ${fmtNum(N)} − ${fmtNum(q * m)} = <b>${r}</b>. Cyfry po przecinku to nie jest reszta.`);
+      },
+      () => { // średnia z zaokrągleniem do części dziesiątych
+        const g = rint(300, 1500), pts = Math.round(g * rint(120, 300) / 10) + rint(-3, 3), r = Math.floor((pts * 20 + g) / (2 * g));
+        return ncQ(C, "Średnia", story(`Koszykarz rozegrał <b>${fmtNum(g)}</b> meczów i zdobył w nich <b>${fmtNum(pts)}</b> punktów. Ile punktów zdobywał średnio w jednym meczu? Wynik zaokrąglij do części dziesiątych.`), fmtDec(r, 1),
+          [fmtDec(r + 1, 1), fmtDec(r - 1, 1), fmtDec(r + 10, 1), fmtDec(r - 10, 1), fmtDec(r * 10, 1), fmtDec(r + 2, 1)],
+          `${fmtNum(pts)} : ${fmtNum(g)} = ${fmtDec(Math.floor(pts * 1000 / g), 3)}… Zaokrąglamy do części dziesiątych: <b>${fmtDec(r, 1)}</b>.`);
+      },
+      () => { // cennik — dwa produkty, czasem reszta
+        const naz = shuffle(["rodzynki", "daktyle", "żurawina", "migdały", "orzechy", "figi", "morele", "pestki dyni"]).slice(0, 4), ceny = naz.map(() => rint(90, 330) * 10);
+        const DOP = { rodzynki: "rodzynek", daktyle: "daktyli", "żurawina": "żurawiny", "migdały": "migdałów", orzechy: "orzechów", figi: "fig", morele: "moreli", "pestki dyni": "pestek dyni" };
+        const dag = pick([10, 20, 30, 40, 50, 70]), kg10 = pick([2, 3, 4, 5, 6, 8]), k1 = ceny[0] * dag / 100, k2 = ceny[1] * kg10 / 10, tot = k1 + k2;
+        const T = tab(["Bakalie", "cena za 1 kg"], naz.map((n, i) => [n, zlG(ceny[i])])), licz = `${WlkL(naz[0])}: ${dag} dag = ${fmtDec(dag, 2)} kg, czyli ${fmtDec(dag, 2)} · ${zlG(ceny[0])} = ${zlG(k1)}. ${WlkL(naz[1])}: ${fmtDec(kg10, 1)} · ${zlG(ceny[1])} = ${zlG(k2)}. Razem: ${zlG(tot)}`;
+        if (Math.random() < 0.5) {
+          const bank = [20, 50, 100, 200].find((x) => x * 100 > tot), res = bank * 100 - tot;
+          return ncQ(C, "Zakupy", story(`Ile reszty z <b>${bank} zł</b> dostaniesz, kupując <b>${dag} dag</b> ${DOP[naz[0]]} i <b>${fmtDec(kg10, 1)} kg</b> ${DOP[naz[1]]}?`) + T, zlG(res),
+            [zlG(tot), zlG(res + 100), zlG(res > 100 ? res - 100 : res + 200), zlG(bank * 100 - k2), zlG(res + 10), zlG(res + 50)], `${licz}. Reszta: ${bank} zł − ${zlG(tot)} = <b>${zlG(res)}</b>.`);
+        }
+        return ncQ(C, "Zakupy", story(`Ile trzeba zapłacić za <b>${dag} dag</b> ${DOP[naz[0]]} i <b>${fmtDec(kg10, 1)} kg</b> ${DOP[naz[1]]}?`) + T, zlG(tot),
+          [zlG(k1 * 10 + k2), zlG(k2), zlG(tot + 100), zlG(tot > 100 ? tot - 100 : tot + 200), zlG(ceny[0] + ceny[1]), zlG(tot + 10)], `${licz.replace(/Razem: (.*)$/, "Razem: <b>$1</b>")}.`);
+      },
+      () => { // gęstość zaludnienia
+        const pow = rint(30, 300), L = pow * rint(80, 2500) + rint(1, pow - 1), r = Math.floor((2 * L + pow) / (2 * pow));
+        return ncQ(C, "Ile osób na 1 km²?", story(`Miasto ma powierzchnię <b>${pow} km²</b> i <b>${fmtNum(L)}</b> mieszkańców. Ile osób przypada tam średnio na 1 km²? Wynik zaokrąglij do jedności.`), r,
+          [r + 1, r - 1, r * 10, Math.floor(r / 10), r + 10, r - 10], `${fmtNum(L)} : ${pow} = ${fmtDec(Math.floor(L * 100 / pow), 2)}… ≈ <b>${fmtNum(r)}</b>.`, (v) => fmtNum(v));
+      },
+      () => { // oszacowanie wyniku z ułamkami dziesiętnymi
+        let A, B; do { A = rint(3, 29); B = rint(2, 9); } while (A === B || A * B === (A + B) * 10);
+        const a = A * 10 + pick([-2, -1, 1, 2]), b = B * 10 + pick([-2, -1, 1, 2]);
+        return ncQ(C, "Oszacuj wynik", `${fmtDec(a, 1)} · ${fmtDec(b, 1)}`, A * B * 10, [A * B * 100, A * B, (A + B) * 10, A * B * 1000],
+          `${fmtDec(a, 1)} to prawie ${A}, a ${fmtDec(b, 1)} to prawie ${B}. ${A} · ${B} = ${A * B}, więc wynik to <b>około ${A * B}</b>. Dokładnie: ${fmtDec(a * b, 2)}.`, (v) => optTxt(`około ${fmtDec(v, 1)}`));
+      }
+    ];
+    return pick(forms)();
+  }
+
+  // --- rysunki: diagramy słupkowe i wykresy liniowe ---
+  const slupkiPoz = (it) => { // it: [{n, v}] — słupki poziome z podpisaną wartością
+    const mx = Math.max(...it.map((x) => x.v)), h = 26;
+    return svgWrap(320, it.length * h + 6, it.map((x, i) => { const w = 185 * x.v / mx, y = 5 + i * h;
+      return `<text class="sm r" x="84" y="${y + 9}">${x.n}</text><rect class="qbar" x="90" y="${y}" width="${f1(w)}" height="18" rx="2"/><text class="sm l" x="${f1(96 + w)}" y="${y + 9}">${x.v}</text>`; }).join(""));
+  };
+  const slupkiPion = (it, st, top) => { // wartości odczytuje się z osi
+    const L = 34, R = 312, T = 10, B = 150, Y = (v) => B - v * (B - T) / top, bw = (R - L) / it.length;
+    let s = "";
+    for (let v = 0; v <= top; v += st) s += `<line class="grid" x1="${L}" y1="${f1(Y(v))}" x2="${R}" y2="${f1(Y(v))}"/><text class="sm r" x="${L - 5}" y="${f1(Y(v))}">${v}</text>`;
+    it.forEach((x, i) => { s += `<rect class="qbar" x="${f1(L + i * bw + bw * 0.2)}" y="${f1(Y(x.v))}" width="${f1(bw * 0.6)}" height="${f1(B - Y(x.v))}"/><text class="sm" x="${f1(L + i * bw + bw / 2)}" y="${B + 13}">${x.n}</text>`; });
+    return svgWrap(320, 172, s + `<line class="axis" x1="${L}" y1="${T - 6}" x2="${L}" y2="${B}"/><line class="axis" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/>`);
+  };
+  const wykres = (o) => { // o: {xs, ser, y0, y1, st, lab, ylab, xlab, names}
+    const W = 320, H = 214, L = 40, R = 310, T = 18, B = 178, n = o.xs.length;
+    const X = (i) => L + 10 + i * (R - L - 20) / (n - 1), Y = (v) => B - (v - o.y0) * (B - T) / (o.y1 - o.y0);
+    let s = "";
+    for (let v = o.y0, j = 0; v <= o.y1; v += o.st, j++) s += `<line class="grid" x1="${L}" y1="${f1(Y(v))}" x2="${R}" y2="${f1(Y(v))}"/>` + (j % (o.lab || 1) === 0 ? `<text class="sm r" x="${L - 5}" y="${f1(Y(v))}">${v}</text>` : "");
+    o.xs.forEach((t, i) => { s += `<line class="grid" x1="${f1(X(i))}" y1="${T}" x2="${f1(X(i))}" y2="${B}"/><text class="sm" x="${f1(X(i))}" y="${B + 13}">${t}</text>`; });
+    s += `<line class="axis" x1="${L}" y1="${T - 6}" x2="${L}" y2="${B}"/><line class="axis" x1="${L}" y1="${B}" x2="${R + 4}" y2="${B}"/>`;
+    o.ser.forEach((arr, k) => { const c = k ? "s2" : "s1";
+      s += `<path class="${c}" d="${arr.map((v, i) => `${i ? "L" : "M"}${f1(X(i))} ${f1(Y(v))}`).join(" ")}"/>` + arr.map((v, i) => `<circle class="pt ${c}" cx="${f1(X(i))}" cy="${f1(Y(v))}" r="3"/>`).join(""); });
+    if (o.ylab) s += `<text class="sm l" x="2" y="5">${o.ylab}</text>`;
+    if (o.xlab) s += `<text class="sm r" x="${R + 6}" y="${H - 9}">${o.xlab}</text>`;
+    if (o.names) s += o.names.map((nm, k) => `<text class="sm l ${k ? "s2t" : "s1t"}" x="${118 + k * 100}" y="5">● ${nm}</text>`).join("");
+    return svgWrap(W, H, s);
+  };
+
+  function genOdczyt(d) {
+    const C = "Odczytywanie informacji", im = pick(KG_IMIONA);
+    const forms = [
+      () => { // cennik biletów
+        const prog = [40, 50, 100, 150, 200], et = ["do 40", "41–50", "51–100", "101–150", "151–200"], ceny = [rint(110, 150) * 10];
+        for (let i = 1; i < 5; i++) ceny.push(ceny[i - 1] + rint(25, 110) * 10);
+        const T = tab(["Odległość (km)", "Cena biletu"], et.map((e, i) => [e, zlG(ceny[i])])), pas = (km) => prog.findIndex((p) => km <= p);
+        const km = (i) => i === 0 ? rint(12, 40) : rint(prog[i - 1] + 1, prog[i]);
+        const t = rint(0, 2), i = rint(0, 3), j = rint(i + 1, 4), a = km(i), b = km(j);
+        if (t === 0)
+          return ncQ(C, "Cennik biletów", story(`O ile mniej kosztuje bilet na trasę długości <b>${a} km</b> niż na trasę <b>${b} km</b>?`) + T, zlG(ceny[j] - ceny[i]),
+            [zlG(ceny[j]), zlG(ceny[j] - ceny[i] + 100), zlG(ceny[j] + ceny[i]), zlG(ceny[Math.min(j + 1, 4)] - ceny[i] + (j === 4 ? 50 : 0)), zlG(ceny[j] - ceny[Math.max(i - 1, 0)] + (i === 0 ? 30 : 0)), zlG(ceny[j] - ceny[i] + 10)],
+            `${a} km to przedział „${et[i]}”: ${zlG(ceny[i])}. ${b} km to przedział „${et[j]}”: ${zlG(ceny[j])}. Różnica: ${zlG(ceny[j])} − ${zlG(ceny[i])} = <b>${zlG(ceny[j] - ceny[i])}</b>.`);
+        if (t === 1) {
+          const row = rint(60, 130) * 10;
+          return ncQ(C, "Cennik biletów", story(`${im} przewozi rower na trasie długości <b>${b} km</b>. Za swój bilet i przewóz roweru płaci razem <b>${zlG(ceny[j] + row)}</b>. Ile kosztuje przewóz roweru?`) + T, zlG(row),
+            [zlG(ceny[j]), zlG(ceny[j] + row - ceny[j - 1]), zlG(row + 100), zlG(row > 100 ? row - 100 : row + 200), zlG(row + 50), zlG(ceny[j] + row)],
+            `${b} km to przedział „${et[j]}”, więc bilet kosztuje ${zlG(ceny[j])}. Rower: ${zlG(ceny[j] + row)} − ${zlG(ceny[j])} = <b>${zlG(row)}</b>.`);
+        }
+        const tot = 2 * (ceny[i] + ceny[j]);
+        return ncQ(C, "Cennik biletów", story(`Dwie osoby jadą pociągiem <b>${a} km</b>, a wracają inną trasą, długości <b>${b} km</b>. Ile zapłacą razem za wszystkie bilety?`) + T, zlG(tot),
+          [zlG(ceny[i] + ceny[j]), zlG(2 * ceny[i] + ceny[j]), zlG(4 * ceny[i]), zlG(tot + 100), zlG(4 * ceny[j]), zlG(tot - 100)],
+          `W jedną stronę (${a} km): ${zlG(ceny[i])}, z powrotem (${b} km): ${zlG(ceny[j])}. Jedna osoba: ${zlG(ceny[i] + ceny[j])}, dwie osoby: 2 · ${zlG(ceny[i] + ceny[j])} = <b>${zlG(tot)}</b>.`);
+      },
+      () => { // rozkład jazdy
+        const tr = pick([["Gdynia", "Sopot", "Gdańsk", "Tczew", "Malbork", "Iława", "Warszawa"], ["Kraków", "Kielce", "Radom", "Warszawa", "Siedlce", "Białystok"], ["Wrocław", "Opole", "Gliwice", "Katowice", "Kraków", "Tarnów", "Rzeszów"], ["Szczecin", "Stargard", "Krzyż", "Poznań", "Konin", "Kutno", "Warszawa"]]).slice(0, 6);
+        const cz = [rint(5 * 60, 14 * 60)]; for (let i = 1; i < 6; i++) cz.push(cz[i - 1] + rint(9, 55));
+        const T = tab(["Stacja", "Odjazd"], tr.map((s, i) => [s, hhmm(cz[i])])), t = rint(0, 2);
+        if (t === 0) {
+          const i = rint(0, 3), j = rint(i + 2, 5), x = cz[j] - cz[i], naive = (Math.floor(cz[j] / 60) - Math.floor(cz[i] / 60)) * 60 + Math.abs(cz[j] % 60 - cz[i] % 60);
+          return ncQ(C, "Rozkład jazdy", story(`Jak długo jedzie pociąg ze stacji <b>${tr[i]}</b> do stacji <b>${tr[j]}</b>?`) + T, hm(x), [naive !== x ? hm(naive) : hm(x + 20), hm(x + 60), hm(x > 70 ? x - 60 : x + 30), hm(x + 10), hm(x - 5), hm(x + 5)],
+            `${tr[i]}: ${hhmm(cz[i])}, ${tr[j]}: ${hhmm(cz[j])}. ${x >= 60 ? `Od ${hhmm(cz[i])} do ${hhmm(cz[i] + Math.floor(x / 60) * 60)} mija ${Math.floor(x / 60)} h, potem jeszcze ${x % 60} min. ` : ""}Razem: <b>${hm(x)}</b>.`);
+        }
+        if (t === 1) {
+          const j = rint(2, 5), N = cz[j] - cz[0];
+          return ncQ(C, "Rozkład jazdy", story(`Pasażer wsiadł na stacji <b>${tr[0]}</b> i spał przez pierwsze <b>${N} min</b> podróży. Obudził się, gdy pociąg stał na stacji. Jaka to stacja?`) + T, tr[j],
+            [tr[j - 1], tr[j + 1] || tr[j - 2], tr[j - 2] !== tr[0] ? tr[j - 2] : tr[5], tr[1], tr[5]].filter((x) => x && x !== tr[0]),
+            `${N} min = ${hm(N)}. ${hhmm(cz[0])} + ${hm(N)} = ${hhmm(cz[j])}. O tej godzinie pociąg odjeżdża ze stacji <b>${tr[j]}</b>.`);
+        }
+        const i = rint(1, 5), w = rint(7, 38);
+        return ncQ(C, "Rozkład jazdy", story(`${im} jest na stacji <b>${tr[i]}</b> o godzinie <b>${hhmm(cz[i] - w)}</b>. Ile minut poczeka na odjazd pociągu?`) + T, w, [60 - w, w + 10, w - 5, w + 5, w + 20],
+          `Pociąg odjeżdża ze stacji ${tr[i]} o ${hhmm(cz[i])}. Od ${hhmm(cz[i] - w)} do ${hhmm(cz[i])} mija <b>${w} min</b>.`, (v) => optTxt(`${v} min`));
+      },
+      () => { // tabela odległości
+        let naz, pt, D, ok;
+        do { naz = shuffle(["Lipowo", "Sosnowo", "Dębno", "Klonowo", "Jaworze", "Bukowiec"]).slice(0, 4); pt = naz.map(() => [rint(0, 60), rint(0, 60)]);
+          D = pt.map((p) => pt.map((q) => Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]) * 1.3)));
+          ok = D.every((r, i) => r.every((v, j) => i === j || v >= 8)) && D[0][1] + D[1][2] - D[0][2] >= 3;
+        } while (!ok);
+        const T = tab([""].concat(naz.map((n) => n.slice(0, 3) + ".")), naz.map((n, i) => [n].concat(D[i].map((v, j) => i === j ? "—" : v)))), tot = D[0][1] + D[1][2];
+        if (Math.random() < 0.5)
+          return ncQ(C, "Tabela odległości (km)", story(`Ile kilometrów ma trasa <b>${naz[0]} → ${naz[1]} → ${naz[2]}</b>?`) + T, tot, [D[0][2], D[0][1] + D[0][2], D[0][2] + D[1][2], tot + D[0][2], tot + 10],
+            `${naz[0]}–${naz[1]}: ${D[0][1]} km, ${naz[1]}–${naz[2]}: ${D[1][2]} km. Razem: ${D[0][1]} + ${D[1][2]} = <b>${tot} km</b>.`, (v) => optTxt(`${v} km`));
+        return ncQ(C, "Tabela odległości (km)", story(`O ile kilometrów trasa <b>${naz[0]} → ${naz[1]} → ${naz[2]}</b> jest dłuższa niż droga prosto z miejscowości ${naz[0]} do miejscowości ${naz[2]}?`) + T, tot - D[0][2], [tot, D[0][2], Math.abs(D[0][1] - D[1][2]) || 4, tot - D[0][2] + 10, D[0][1]],
+          `Przez ${naz[1]}: ${D[0][1]} + ${D[1][2]} = ${tot} km. Prosto: ${D[0][2]} km. Różnica: ${tot} − ${D[0][2]} = <b>${tot - D[0][2]} km</b>.`, (v) => optTxt(`${v} km`));
+      },
+      () => { // diagram poziomy z wartościami (minuty dziennie)
+        let it; const kto = shuffle(KG_IMIONA.slice()).slice(0, 5);
+        do { it = kto.map((n) => ({ n, v: rint(95, 265) })); } while (new Set(it.map((x) => x.v)).size < 5 || it.some((x) => x.v % 30 === 0));
+        const F = story(`Diagram pokazuje, ile minut dziennie każda osoba spędza przed ekranem.`) + slupkiPoz(it), t = rint(0, 3), x = pick(it);
+        if (t === 0) {
+          const min = x.v * 7, r = Math.round(min / 60);
+          if (Math.abs(min / 60 - r) < 0.35) return ncQ(C, "Diagram", F + story(`Ile godzin <b>tygodniowo</b> spędza przed ekranem <b>${x.n}</b>?`), r, [Math.round(x.v / 60), Math.round(x.v * 7 / 100), r + 7, Math.round(x.v * 5 / 60), r - 4, r + 3],
+            `Tygodniowo: 7 · ${x.v} min = ${fmtNum(min)} min. ${fmtNum(min)} : 60 ≈ <b>${r}</b> godzin.`, (v) => optTxt(`około ${v}`));
+        }
+        if (t <= 1) {
+          const prog = pick([150, 180, 210]), ile = it.filter((o) => o.v > prog).length;
+          return ncQ(C, "Diagram", F + story(`Ile osób spędza przed ekranem <b>więcej niż ${fmtDec(prog / 6, 1)} godziny</b> dziennie?`), ile, [0, 1, 2, 3, 4, 5].filter((v) => v !== ile).sort((p, q) => Math.abs(p - ile) - Math.abs(q - ile)),
+            `${fmtDec(prog / 6, 1)} h = ${prog} min. Więcej mają: ${it.filter((o) => o.v > prog).map((o) => `${o.n} (${o.v})`).join(", ") || "nikt"}. Odpowiedź: <b>${ile}</b>.`, (v) => String(v));
+        }
+        if (t === 2) {
+          const srt = it.slice().sort((p, q) => q.v - p.v), a = srt[0], b = srt[4];
+          return ncQ(C, "Diagram", F + story(`O ile minut dłużej niż osoba z najkrótszym czasem spędza przed ekranem osoba z najdłuższym czasem?`), a.v - b.v, [a.v - srt[3].v, srt[1].v - b.v, a.v + b.v, a.v - b.v + 10, a.v - b.v - 10],
+            `Najdłużej: ${a.n} (${a.v} min), najkrócej: ${b.n} (${b.v} min). ${a.v} − ${b.v} = <b>${a.v - b.v} min</b>.`, (v) => optTxt(`${v} min`));
+        }
+        return ncQ(C, "Diagram", F + story(`Ile godzin i minut dziennie spędza przed ekranem <b>${x.n}</b>?`), hm(x.v), [`${Math.floor(x.v / 100)} h ${x.v % 100} min`, hm(x.v + 60), hm(x.v - 60), hm(x.v + 20), hm(x.v - 20)].filter((s) => !/ [6-9]\d min/.test(s) || true),
+          `${x.v} = ${Math.floor(x.v / 60)} · 60 + ${x.v % 60}, więc ${x.v} min = <b>${hm(x.v)}</b>.`);
+      },
+      () => { // diagram pionowy — wartości trzeba odczytać z osi
+        const st = pick([5, 10, 20]), dni = ["pn", "wt", "śr", "czw", "pt"], PEL = ["poniedziałek", "wtorek", "środę", "czwartek", "piątek"];
+        let it; do { it = dni.map((n) => ({ n, v: st * rint(1, 8) })); } while (new Set(it.map((x) => x.v)).size < 4);
+        const co = pick(["Liczba książek wypożyczonych w bibliotece", "Liczba biletów sprzedanych w kinie", "Liczba uczniów na basenie"]);
+        const F = story(`${co} w kolejne dni tygodnia.`) + slupkiPion(it, st, st * 8), t = rint(0, 3), i = rint(0, 4), suma = it.reduce((s, x) => s + x.v, 0);
+        if (t === 0) return ncQ(C, "Diagram", F + story(`Jaką wartość odczytasz dla dnia: <b>${dni[i]}</b> (${PEL[i]})?`), it[i].v, [it[i].v + st, it[i].v - st, it[(i + 1) % 5].v, it[i].v + 2 * st, it[(i + 4) % 5].v],
+          `Słupek „${dni[i]}” sięga do linii <b>${it[i].v}</b> (linie na osi są co ${st}).`);
+        if (t === 1) return ncQ(C, "Diagram", F + story(`Ile wynosi <b>suma</b> ze wszystkich pięciu dni?`), suma, [suma + st, suma - st, suma + 2 * st, suma - 2 * st, suma - it[4].v],
+          `${it.map((x) => x.v).join(" + ")} = <b>${suma}</b>.`);
+        if (t === 2) { const mx = Math.max(...it.map((x) => x.v)), mn = Math.min(...it.map((x) => x.v));
+          return ncQ(C, "Diagram", F + story(`O ile największa wartość jest większa od najmniejszej?`), mx - mn, [mx, mx + mn, mx - mn + st, mx - mn - st, mn], `Największa: ${mx}, najmniejsza: ${mn}. ${mx} − ${mn} = <b>${mx - mn}</b>.`); }
+        const sr = suma / 5;
+        if (Number.isInteger(sr)) return ncQ(C, "Diagram", F + story(`Ile wynosi <b>średnia</b> dzienna z tych pięciu dni?`), sr, [suma, sr + st, sr - st, it[2].v !== sr ? it[2].v : sr + 2, sr + 1], `Suma: ${it.map((x) => x.v).join(" + ")} = ${suma}. Średnia: ${suma} : 5 = <b>${sr}</b>.`);
+        const prog = st * rint(2, 6) + st / 5 * 0, ile = it.filter((x) => x.v > prog).length;
+        return ncQ(C, "Diagram", F + story(`W ilu dniach wartość była <b>większa niż ${prog}</b>?`), ile, [0, 1, 2, 3, 4, 5].filter((v) => v !== ile).sort((p, q) => Math.abs(p - ile) - Math.abs(q - ile)),
+          `Więcej niż ${prog}: ${it.filter((x) => x.v > prog).map((x) => `${x.n} (${x.v})`).join(", ") || "w żadnym dniu"}. Odpowiedź: <b>${ile}</b>. Dzień z wartością równą ${prog} się nie liczy.`, (v) => String(v));
+      }
+    ];
+    return pick(forms)();
+  }
+
+  function genWykres(d) {
+    const C = "Odczytywanie danych z wykresów";
+    const spacer = (n, lo, hi) => { const a = [rint(lo + 1, lo + 4)]; while (a.length < n) a.push(Math.max(lo, Math.min(hi, a[a.length - 1] + pick([-2, -1, -1, 0, 1, 1, 2, 3])))); return a; };
+    const KONT = [
+      { op: "Temperatura powietrza w ciągu dnia", xs: ["6", "8", "10", "12", "14", "16", "18", "20"], kiedy: (t) => `o godzinie ${t}:00`, miedzy: "godzinami", base: 0, mult: 2, u: "°C", ylab: "°C", xlab: "godzina", co: "temperatura" },
+      { op: "Poziom wody w rzece w kolejnych dniach tygodnia", xs: ["pn", "wt", "śr", "czw", "pt", "sb", "nd"], kiedy: (t) => `w dniu „${t}”`, miedzy: "dniami", base: 100, mult: 10, u: "cm", ylab: "cm", xlab: "", co: "poziom wody" },
+      { op: "Liczba sprzedanych porcji lodów w kolejnych miesiącach", xs: ["III", "IV", "V", "VI", "VII", "VIII", "IX"], kiedy: (t) => `w miesiącu ${t}`, miedzy: "miesiącami", base: 0, mult: 50, u: "", ylab: "porcje", xlab: "miesiąc", co: "sprzedaż" }
+    ];
+    const forms = [
+      () => { // jedna linia
+        const K = pick(KONT), n = K.xs.length, val = (k) => K.base + K.mult * k, U = K.u ? ` ${K.u}` : "", rr = (v) => optTxt(`${fmtNum(v)}${U}`);
+        let k; do { k = spacer(n, 1, 11); } while (new Set(k).size < 4);
+        const v = k.map(val), F = story(`${K.op}.`) + wykres({ xs: K.xs, ser: [v], y0: K.base, y1: val(12), st: K.mult, lab: 2, ylab: K.ylab, xlab: K.xlab });
+        const t = rint(0, 4), i = rint(0, n - 1), mx = Math.max(...v), mn = Math.min(...v);
+        if (t === 0) return ncQ(C, "Odczytaj z wykresu", F + story(`Jaka była ${K.co} ${K.kiedy(K.xs[i])}?`), v[i], [v[i] + K.mult, v[i] - K.mult, v[(i + 1) % n], v[i] + 2 * K.mult, v[(i + n - 1) % n], v[i] + K.mult / 2].filter(Number.isInteger),
+          `Nad „${K.xs[i]}” punkt wykresu leży na wysokości <b>${fmtNum(v[i])}${U}</b>. Linie poziome są co ${K.mult}${U}.`, rr);
+        if (t === 1) { const j = (i + rint(1, n - 1)) % n, a = Math.min(i, j), b = Math.max(i, j), dv = v[b] - v[a];
+          if (dv !== 0) return ncQ(C, "Odczytaj z wykresu", F + story(`O ile ${dv > 0 ? "wzrosła" : "spadła"} ${K.co} między „${K.xs[a]}” a „${K.xs[b]}”?`.replace("wzrosła poziom", "wzrósł poziom").replace("spadła poziom", "spadł poziom")), Math.abs(dv), [Math.abs(dv) + K.mult, Math.abs(dv) - K.mult, v[a], v[b], Math.abs(dv) + 2 * K.mult, v[a] + v[b]],
+            `„${K.xs[a]}”: ${fmtNum(v[a])}${U}, „${K.xs[b]}”: ${fmtNum(v[b])}${U}. Różnica: ${fmtNum(Math.max(v[a], v[b]))} − ${fmtNum(Math.min(v[a], v[b]))} = <b>${fmtNum(Math.abs(dv))}${U}</b>.`, rr); }
+        if (t === 2) return ncQ(C, "Odczytaj z wykresu", F + story(`O ile największa wartość na wykresie jest większa od najmniejszej?`), mx - mn, [mx, mx - mn + K.mult, mx - mn - K.mult, mx + mn, mn, mx - mn + 2 * K.mult],
+          `Największa: ${fmtNum(mx)}${U}, najmniejsza: ${fmtNum(mn)}${U}. ${fmtNum(mx)} − ${fmtNum(mn)} = <b>${fmtNum(mx - mn)}${U}</b>.`, rr);
+        if (t === 3) { const prog = val(rint(3, 8)) + K.mult / 2, ile = v.filter((x) => x > prog).length;
+          return ncQ(C, "Odczytaj z wykresu", F + story(`Ile punktów pomiarowych leży <b>powyżej ${fmtNum(prog)}${U}</b>?`), ile, [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((x) => x !== ile && x <= n).sort((p, q) => Math.abs(p - ile) - Math.abs(q - ile)),
+            `Powyżej ${fmtNum(prog)}${U}: ${K.xs.filter((_, q) => v[q] > prog).map((x, q2) => x).join(", ") || "żaden punkt"}. Odpowiedź: <b>${ile}</b>.`, (x) => String(x)); }
+        const wz = v.slice(1).map((x, q) => x - v[q]), top = Math.max(...wz);
+        if (top > 0 && wz.filter((x) => x === top).length === 1) { const q = wz.indexOf(top), o = (a) => `„${K.xs[a]}” – „${K.xs[a + 1]}”`;
+          return ncQ(C, "Odczytaj z wykresu", F + story(`Między którymi sąsiednimi ${K.miedzy} wzrost był <b>największy</b>?`), o(q), shuffle([...Array(n - 1).keys()].filter((a) => a !== q)).sort((a, b2) => wz[b2] - wz[a]).map(o),
+            `Najbardziej stromo w górę linia biegnie na odcinku <b>${o(q)}</b>: z ${fmtNum(v[q])} do ${fmtNum(v[q + 1])}${U}, czyli o ${fmtNum(top)}${U}.`); }
+        const iMx = v.indexOf(mx);
+        return ncQ(C, "Odczytaj z wykresu", F + story(`Jaka jest największa wartość na wykresie?`), mx, [mx + K.mult, mx - K.mult, mx + 2 * K.mult, val(12), mn], `Najwyższy punkt wykresu leży nad „${K.xs[iMx]}”, na wysokości <b>${fmtNum(mx)}${U}</b>.`, rr);
+      },
+      () => { // dwie linie na jednym wykresie
+        const xs = ["7", "10", "13", "16", "19", "22"], [m1, m2] = pick([["Kraków", "Gdańsk"], ["Poznań", "Lublin"], ["Wrocław", "Szczecin"]]);
+        let a, b; do { a = spacer(6, 1, 10).map((k) => 2 * k); b = spacer(6, 1, 10).map((k) => 2 * k); } while (a.every((x, i) => x >= b[i]) || a.every((x, i) => x <= b[i]));
+        const F = story(`Temperatura (°C) w dwóch miastach tego samego dnia.`) + wykres({ xs, ser: [a, b], y0: 0, y1: 24, st: 2, lab: 2, xlab: "godzina", names: [m1, m2] }), i = rint(0, 5), t = rint(0, 2);
+        if (t === 0 && a[i] !== b[i]) return ncQ(C, "Dwa wykresy", F + story(`O ile stopni różniła się temperatura w obu miastach o godzinie <b>${xs[i]}:00</b>?`), Math.abs(a[i] - b[i]), [a[i] + b[i], Math.abs(a[i] - b[i]) + 2, Math.abs(a[i] - b[i]) - 2, Math.max(a[i], b[i]), Math.abs(a[i] - b[i]) + 4, Math.min(a[i], b[i])],
+          `O ${xs[i]}:00: ${m1} ${a[i]}°C, ${m2} ${b[i]}°C. Różnica: <b>${Math.abs(a[i] - b[i])}°C</b>.`, (v) => optTxt(`${v}°C`));
+        if (t === 1) { const ile = a.filter((x, q) => x > b[q]).length;
+          return ncQ(C, "Dwa wykresy", F + story(`W ilu pomiarach (punktach) temperatura w mieście <b>${m1}</b> była wyższa niż w mieście <b>${m2}</b>?`), ile, [0, 1, 2, 3, 4, 5, 6].filter((x) => x !== ile).sort((p, q) => Math.abs(p - ile) - Math.abs(q - ile)),
+            `${m1} wyżej o godzinach: ${xs.filter((_, q) => a[q] > b[q]).join(", ") || "nigdy"}. Odpowiedź: <b>${ile}</b>. Punkty, w których linie się stykają, nie liczą się.`, (v) => String(v)); }
+        const ra = Math.max(...a) - Math.min(...a), rb = Math.max(...b) - Math.min(...b);
+        if (ra !== rb) return ncQ(C, "Dwa wykresy", F + story(`W którym mieście różnica między najwyższą a najniższą temperaturą była większa?`), ra > rb ? m1 : m2, [ra > rb ? m2 : m1, "w obu taka sama", "nie da się odczytać"],
+          `${m1}: ${Math.max(...a)} − ${Math.min(...a)} = ${ra}°C. ${m2}: ${Math.max(...b)} − ${Math.min(...b)} = ${rb}°C. Większa różnica: <b>${ra > rb ? m1 : m2}</b>.`);
+        const s = a.reduce((x, y) => x + y, 0);
+        return ncQ(C, "Dwa wykresy", F + story(`Jaka była najwyższa temperatura w mieście <b>${m1}</b>?`), Math.max(...a), [Math.max(...b) !== Math.max(...a) ? Math.max(...b) : Math.max(...a) + 4, Math.max(...a) + 2, Math.max(...a) - 2, 24, Math.min(...a)], `Najwyższy punkt linii „${m1}” leży na wysokości <b>${Math.max(...a)}°C</b>.`, (v) => optTxt(`${v}°C`));
+      },
+      () => { // wycieczka: odległość od domu w czasie
+        const out = pick([[4, 4, 4], [6, 6], [4, 6, 6], [6, 4, 6], [4, 4], [6, 6, 4], [2, 4, 6]]), tot = out.reduce((s, x) => s + x, 0), rest = pick([1, 2]);
+        const bs = pick([2, 4, 6, 8].filter((x) => tot % x === 0 && tot / x <= 4 && tot / x >= 2)), v = [0];
+        out.forEach((x) => v.push(v[v.length - 1] + x)); for (let i = 0; i < rest; i++) v.push(tot); for (let x = tot - bs; x >= 0; x -= bs) v.push(x);
+        const h0 = rint(7, 10), xs = v.map((_, i) => String(h0 + i)), n = v.length, im = pick(KG_IMIONA);
+        const F = story(`Wycieczka piesza: ${im} wychodzi z domu o ${h0}:00. Wykres pokazuje odległość od domu (km).`) + wykres({ xs, ser: [v], y0: 0, y1: Math.max(16, tot + 2), st: 2, lab: 2, ylab: "km", xlab: "godzina" }), t = rint(0, 4);
+        if (t === 0) { const i = rint(1, n - 2); return ncQ(C, "Wykres wycieczki", F + story(`Jak daleko od domu jest ${im} o godzinie <b>${xs[i]}:00</b>?`), v[i], [v[i] + 2, v[i] - 2, v[i - 1] !== v[i] ? v[i - 1] : v[i] + 4, v[i + 1] !== v[i] ? v[i + 1] : v[i] + 6, tot + 2],
+          `Nad godziną ${xs[i]} punkt wykresu leży na wysokości <b>${v[i]} km</b>.`, (x) => optTxt(`${x} km`)); }
+        if (t === 1) return ncQ(C, "Wykres wycieczki", F + story(`Ile godzin trwał odpoczynek (czas, gdy odległość od domu się nie zmieniała)?`), rest, [rest + 1, rest + 2, out.length, n - 1, rest + 3],
+          `Wykres biegnie poziomo od ${xs[out.length]}:00 do ${xs[out.length + rest]}:00, czyli przez <b>${kgPl(rest, "godzinę", "godziny", "godzin")}</b>. Pozioma linia oznacza postój.`, (x) => optTxt(`${x} h`));
+        if (t === 2) return ncQ(C, "Wykres wycieczki", F + story(`Ile kilometrów łącznie przeszedł wędrowiec (tam i z powrotem)?`), 2 * tot, [tot, 2 * tot + 2, 2 * tot - 2, tot + 2, 3 * tot, tot + bs],
+          `Najdalej był ${tot} km od domu. Doszedł tam i wrócił: 2 · ${tot} = <b>${2 * tot} km</b>. Sama wysokość wykresu to tylko droga w jedną stronę.`, (x) => optTxt(`${x} km`));
+        if (t === 3) return ncQ(C, "Wykres wycieczki", F + story(`O której godzinie wędrowiec wrócił do domu?`), `${xs[n - 1]}:00`, [`${xs[n - 2]}:00`, `${h0 + n}:00`, `${xs[out.length]}:00`, `${h0 + n + 1}:00`],
+          `Odległość od domu spada do 0 km nad godziną <b>${xs[n - 1]}:00</b>.`);
+        const pr = out[0], zl2 = [pr + 2, pr - 2 > 0 ? pr - 2 : pr + 4, tot, pr * 2];
+        return ncQ(C, "Wykres wycieczki", F + story(`Z jaką prędkością szedł wędrowiec w pierwszej godzinie?`), pr, zl2, `Od ${xs[0]}:00 do ${xs[1]}:00 odległość wzrosła z 0 do ${pr} km, więc prędkość to <b>${pr} km/h</b>.`, (x) => optTxt(`${x} km/h`));
+      }
+    ];
+    return pick(forms)();
+  }
+
+  function genCodzKlas(d) {
+    const C = "Przed klasówką";
+    const wlasne = [
+      () => { // statek: wypłynął dziś, wrócił następnego dnia
+        const a = rint(5 * 60, 13 * 60) + rint(1, 59), b = rint(Math.floor(a / 60) + 2, 22) * 60 + rint(1, 59), x = 1440 - a + b;
+        return ncQ(C, "Ile trwał rejs?", story(`Statek wypłynął z portu o <b>${hhmm(a)}</b>. Wrócił <b>następnego dnia</b> o <b>${hhmm(b)}</b>. Jak długo trwał rejs?`), hm(x),
+          [hm(b - a), hm(x + 60), hm(x - 60), hm(x + 30), hm(x + 10), hm(x - 10)],
+          `Od ${hhmm(a)} do ${hhmm(a)} następnego dnia mijają 24 h. Potem do ${hhmm(b)} jeszcze ${hm(b - a)}. Razem: 24 h + ${hm(b - a)} = <b>${hm(x)}</b>.`);
+      },
+      () => { // dni tygodnia — które zdanie jest prawdziwe
+        const m = pick([2, 4, 6, 7, 9]), d0 = rint(5, 16), i = rint(0, 6);
+        const zd = (dd, mm, dz) => `${dd} ${MIES_D[mm]} wypada ${DNI_T_B[dz]}`, dzien = (dd, mm) => (i + dniDoG(m, d0, mm, dd)) % 7;
+        let c; do { c = [[d0 + rint(8, 14), m], [d0, m + 1], [d0 + rint(2, 6), m], [rint(2, 27), m + 1]]; } while (new Set(c.map((x) => x.join("."))).size < 4);
+        const okI = rint(0, 3), op = c.map(([dd, mm], q) => zd(dd, mm, (dzien(dd, mm) + (q === okI ? 0 : pick([1, 2, 5, 6]))) % 7));
+        const [od, om] = c[okI], n = dniDoG(m, d0, om, od);
+        return ncQ(C, "Które zdanie jest prawdziwe?", story(`W pewnym roku <b>${d0} ${MIES_D[m]}</b> wypada ${DNI_T_B[i]}. Które zdanie jest prawdziwe?`), op[okI], op.filter((_, q) => q !== okI),
+          `Sprawdźmy: od ${d0} ${MIES_D[m]} do ${od} ${MIES_D[om]} mija ${n} dni (${WlkL(MIES[m])} ma ${DNI_M[m]} dni). ${n} = ${Math.floor(n / 7)} · 7 + ${n % 7}, więc przesuwamy się o ${n % 7} dni tygodnia: <b>${op[okI]}</b>. Pozostałe zdania podają zły dzień.`);
+      },
+      () => { // epoka: wieki i lata — które zdanie jest nieprawdziwe
+        let a, b; do { a = rint(310, 890); b = a + rint(650, 1100); } while (a % 100 === 0 || b % 100 === 0 || (b - a) % 100 === 0);
+        const wa = Math.ceil(a / 100), wb = Math.ceil(b / 100), dl = b - a, f = rint(0, 2);
+        const zd = [f === 0 ? `Okres ten zaczął się w ${rzym(wa - 1)} wieku.` : `Okres ten zaczął się w ${rzym(wa)} wieku.`, f === 1 ? `Okres ten skończył się w ${rzym(wb - 1)} wieku.` : `Okres ten skończył się w ${rzym(wb)} wieku.`,
+          f === 2 ? `Okres ten trwał ponad ${dl - dl % 100 + 100} lat.` : `Okres ten trwał ponad ${dl - dl % 100} lat.`, `Okres ten trwał mniej niż ${dl - dl % 100 + (f === 2 ? 200 : 100)} lat.`];
+        return ncQ(C, "Które zdanie jest nieprawdziwe?", story(`Pewien okres w dziejach trwał od roku <b>${a}</b> do roku <b>${b}</b>. Które zdanie jest <b>nieprawdziwe</b>?`), zd[f], zd.filter((_, q) => q !== f),
+          `Rok ${a} to wiek ${rzym(wa)} (lata ${(wa - 1) * 100 + 1}–${wa * 100}), rok ${b} to wiek ${rzym(wb)}. Okres trwał ${b} − ${a} = ${dl} lat. Nieprawdziwe jest zdanie: <b>${zd[f]}</b>`);
+      },
+      () => { // drogowskaz: trasa przez skrzyżowanie, różne jednostki
+        const naz = shuffle(["Amelin", "Borki", "Cisowa", "Dąbie", "Echowo", "Fiołkowo"]).slice(0, 4), a = rint(21, 195) * 100, b = rint(4, 19) * 100, c = rint(3, 9) * 100, e = rint(21, 130) * 100;
+        const T = tab(["← w lewo", "w prawo →"], [[`${naz[0]} ${jv(a * 1000, "km")}`, `${naz[1]} ${fmtNum(b)} m`], [`${naz[2]} ${c} m`, `${naz[3]} ${jv(e * 1000, "km")}`]]), tot = (a + b) * 1000;
+        return ncQ(C, "Drogowskaz", story(`Na skrzyżowaniu stoi drogowskaz. Jak długa jest trasa z miejscowości <b>${naz[0]}</b> do miejscowości <b>${naz[1]}</b> (przez to skrzyżowanie)?`) + T, jv(tot, "km"),
+          [jv(a * 1000 + b * 1000000, "km"), jv(Math.abs(a - b) * 1000, "km"), jv((a + e) * 1000, "km"), jv(a * 1000 + b * 10000, "km"), jv((a + b + c) * 1000, "km")],
+          `${naz[0]} leży ${jv(a * 1000, "km")} w lewo, a ${naz[1]} ${fmtNum(b)} m = ${jv(b * 1000, "km")} w prawo. Razem: ${jv(a * 1000, "km")} + ${jv(b * 1000, "km")} = <b>${jv(tot, "km")}</b>. Najpierw ta sama jednostka!`);
+      },
+      () => { // które zdanie nie może być prawdziwe (masy)
+        const ok = shuffle(["Rower Adama waży 1300 dag.", "Parasolka Joli waży 325 g.", "Sandały Kuby ważą 57 dag.", "Plecak Oli waży 3500 g.", "Arbuz waży 0,004 t.", "Pies Burek waży 1200 dag.", "Bochenek chleba waży 60 dag.", "Książka waży 0,45 kg.", "Kot Mruczek waży 4000 g."]).slice(0, 3);
+        const [zle, czemu] = pick([["Czapka Witka waży 0,02 t.", "0,02 t = 20 kg — tyle czapka ważyć nie może"], ["Zeszyt Ani waży 4,5 kg.", "4,5 kg to tyle, co kilka grubych książek"], ["Jabłko waży 2000 dag.", "2000 dag = 20 kg"], ["Telefon taty waży 180 dag.", "180 dag = 1,8 kg — telefon waży około 20 dag"], ["Długopis waży 0,5 kg.", "0,5 kg = 500 g, a długopis waży kilkanaście gramów"], ["Dorosły słoń waży 500 dag.", "500 dag = 5 kg, a słoń waży kilka ton"]]);
+        return ncQ(C, "Które zdanie nie może być prawdziwe?", story(`Które zdanie <b>nie może</b> być prawdziwe?`), zle, ok,
+          `${WlkL(czemu)}. Odpowiedź: <b>${zle}</b> Pozostałe masy są możliwe — warto zamienić je na kilogramy: 1 kg = 100 dag = 1000 g, 1 t = 1000 kg.`);
+      },
+      () => { // ziarno na hektary
+        const kg = pick([200, 250, 300, 350]), ha = pick([15, 25, 35, 45, 55, 65, 75, 12, 18]), tot = kg * ha * 100; // gramy
+        return ncQ(C, "Zadanie", story(`Aby obsiać <b>1 ha</b> pola, potrzeba <b>${kg} kg</b> ziarna. Ile ton ziarna potrzeba, aby obsiać <b>${fmtDec(ha, 1)} ha</b>?`), jv(tot, "t"), jPrzes(tot, "t").concat([jv(kg * 1000, "t")]),
+          `${fmtDec(ha, 1)} · ${kg} kg = ${fmtNum(kg * ha / 10)} kg. 1 t = 1 000 kg, więc to <b>${jv(tot, "t")}</b>.`);
+      },
+      () => { // codziennie przez długi czas — dag na kg
+        const x = rint(4, 9), [okr, dni] = pick([["roku (365 dni)", 365], ["roku (365 dni)", 365], ["kwartału (90 dni)", 90], ["czterech tygodni", 28]]), co = pick([["pączek", "pączki zjedzone"], ["bułkę", "bułki zjedzone"], ["jogurt", "jogurty zjedzone"]]);
+        const tot = x * dni * 10, im = pick(["Ela", "Ola", "Maja", "Iga"]);
+        return ncQ(C, "Zadanie", story(`${im} codziennie zjada ${co[0]}, który waży około <b>${x} dag</b>.`.replace("bułkę, który", "bułkę, która") + ` Ile kilogramów łącznie ważą ${co[1]} przez nią w ciągu ${okr}?`), jv(tot, "kg"), jPrzes(tot, "kg").concat([jv(x * dni, "kg")]),
+          `${dni} · ${x} dag = ${fmtNum(x * dni)} dag. 1 kg = 100 dag, więc to <b>${jv(tot, "kg")}</b>.`);
+      },
+      () => { // ile razy cięższy — tony i kilogramy
+        const [A, B] = pick([["Rakieta", "satelita"], ["Słoń", "pies"], ["Wieloryb", "delfin"], ["Ciężarówka z ładunkiem", "motocykl"]]);
+        let t, kg; do { t = pick([2, 3, 5, 6, 12, 24, 40, 150]); kg = pick([20, 25, 40, 50, 100, 120, 150, 200, 250]); } while ((t * 1000) % kg !== 0);
+        const ans = t * 1000 / kg;
+        return ncQ(C, "Ile razy cięższy?", story(`${A} waży około <b>${t} t</b>, a ${B} około <b>${kg} kg</b>. Ile razy ${A.toLowerCase()} jest cięższ${A === "Rakieta" || A.startsWith("Ciężar") ? "a" : "y"}?`), ans,
+          [ans * 10, ans / 10, ans * 100, ans / 100, ans * 1000, t * kg].filter((v) => Number.isInteger(v)),
+          `${t} t = ${fmtNum(t * 1000)} kg. ${fmtNum(t * 1000)} : ${kg} = <b>${fmtNum(ans)}</b>. Dzielić można dopiero wtedy, gdy obie masy są w tej samej jednostce.`, (v) => optTxt(`${fmtNum(v)} razy`));
+      }
+    ];
+    const q = Math.random() < 0.4 ? pick(wlasne)() : pick([genKalendarz, genJednostki, genSkala, genSkala, genZaokr, genZaokr, genKalk, genOdczyt, genOdczyt, genWykres, genWykres])(d);
+    q.cat = C;
+    return q;
+  }
+  const dniDoG = (m1, d1, m2, d2) => { let n = d2 - d1; for (let i = m1; i < m2; i++) n += DNI_M[i]; return n; };
+
   // --- MATEMATYKA: działy (zakładki) i tematy (chipy) z generatorami zadań ---
   const SUBJECTS = [
     { key: "aryt_d", name: "Arytmetyka", icon: "🔢", cats: [
@@ -2458,7 +2924,13 @@
     ] },
     { key: "codz_d", name: "Liczby na co dzień", icon: "📅", cats: [
       { key: "kal", name: "Kalendarz i czas", icon: "🕐", fn: genKalendarz },
-      { key: "jedn", name: "Jednostki długości i masy", icon: "📏", fn: genJednostki }
+      { key: "jedn", name: "Jednostki długości i masy", icon: "📏", fn: genJednostki },
+      { key: "skala", name: "Skala na planach i mapach", icon: "🗺️", fn: genSkala },
+      { key: "zaokr", name: "Zaokrąglanie liczb", icon: "≈", fn: genZaokr },
+      { key: "kalk", name: "Kalkulator", icon: "📟", fn: genKalk },
+      { key: "info", name: "Odczytywanie informacji", icon: "📊", fn: genOdczyt },
+      { key: "wykr", name: "Odczytywanie danych z wykresów", icon: "📈", fn: genWykres },
+      { key: "codz_klas", name: "Przed klasówką", icon: "📝", fn: genCodzKlas }
     ] },
     { key: "kg_d", name: "Kangur", icon: "🦘", cats: [
       { key: "kg_czas", name: "Czas i zegar", icon: "🕐", fn: genKgCzas },
